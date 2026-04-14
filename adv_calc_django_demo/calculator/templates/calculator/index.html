@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advanced Calculator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 2rem 1rem;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    h1 { font-size: 1.4rem; font-weight: 700; color: #38bdf8; margin-bottom: 1rem; }
+    h2 { font-size: 0.85rem; font-weight: 600; color: #94a3b8; text-transform: uppercase;
+         letter-spacing: .08em; margin-bottom: .6rem; }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+
+    /* ── Main calc panel ── */
+    .calc-panel { width: 380px; }
+
+    .display {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: .75rem 1rem;
+      margin-bottom: 1rem;
+      min-height: 72px;
+    }
+    .display .expr { font-size: .8rem; color: #64748b; min-height: 1.2em; }
+    .display .result {
+      font-size: 1.9rem; font-weight: 700; color: #38bdf8;
+      word-break: break-all; line-height: 1.2;
+    }
+    .display .error { font-size: 1rem; color: #f87171; }
+
+    /* Memory bar */
+    .memory-bar {
+      display: flex; gap: .4rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap;
+    }
+    .mem-val { font-size: .8rem; color: #94a3b8; margin-right: auto; }
+    .mem-val span { color: #38bdf8; font-weight: 600; }
+
+    /* Operation groups */
+    .op-groups { display: flex; flex-direction: column; gap: .75rem; }
+    .op-group-label {
+      font-size: .7rem; color: #475569; text-transform: uppercase;
+      letter-spacing: .08em; margin-bottom: .3rem;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: .35rem;
+    }
+    .btn-grid.col3 { grid-template-columns: repeat(3, 1fr); }
+    .btn-grid.col6 { grid-template-columns: repeat(6, 1fr); }
+
+    button {
+      padding: .45rem .3rem;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      background: #253047;
+      color: #cbd5e1;
+      font-size: .78rem;
+      cursor: pointer;
+      transition: background .15s, color .15s;
+      white-space: nowrap;
+    }
+    button:hover { background: #334155; color: #f1f5f9; }
+    button.accent { background: #0369a1; border-color: #0284c7; color: #fff; }
+    button.accent:hover { background: #0284c7; }
+    button.danger { background: #7f1d1d; border-color: #dc2626; color: #fca5a5; }
+    button.danger:hover { background: #991b1b; }
+
+    /* Input row */
+    .input-row { display: flex; gap: .4rem; margin-bottom: .75rem; align-items: center; }
+    .input-row label { font-size: .75rem; color: #64748b; white-space: nowrap; }
+    .input-row input {
+      flex: 1; background: #0f172a; border: 1px solid #334155; border-radius: 6px;
+      color: #e2e8f0; padding: .4rem .6rem; font-size: .85rem;
+    }
+    .input-row input:focus { outline: none; border-color: #38bdf8; }
+
+    /* ── Side panel ── */
+    .side-panel { width: 280px; display: flex; flex-direction: column; gap: 1rem; }
+
+    /* History */
+    .history-list {
+      max-height: 380px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: .4rem;
+    }
+    .history-list::-webkit-scrollbar { width: 4px; }
+    .history-list::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+
+    .hist-item {
+      background: #0f172a; border: 1px solid #1e293b; border-radius: 6px;
+      padding: .45rem .65rem; cursor: pointer;
+      transition: border-color .15s;
+    }
+    .hist-item:hover { border-color: #38bdf8; }
+    .hist-item .h-expr { font-size: .72rem; color: #64748b; }
+    .hist-item .h-result { font-size: .95rem; color: #38bdf8; font-weight: 600; }
+    .hist-empty { font-size: .8rem; color: #475569; }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════ MAIN PANEL ═══════════ -->
+<div class="card calc-panel">
+  <h1>Advanced Calculator</h1>
+
+  <!-- Display -->
+  <div class="display">
+    <div class="expr" id="expr">{% if last_result is not None %}ANS = {{ last_result }}{% endif %}</div>
+    <div class="result" id="result">{% if last_result is not None %}{{ last_result }}{% else %}0{% endif %}</div>
+    <div class="error" id="err"></div>
+  </div>
+
+  <!-- Memory bar -->
+  <div class="memory-bar">
+    <span class="mem-val">M = <span id="mem-display">{{ memory }}</span></span>
+    <button onclick="memAction('store')">MS</button>
+    <button onclick="memAction('recall')">MR</button>
+    <button onclick="memAction('add')">M+</button>
+    <button onclick="memAction('clear')">MC</button>
+  </div>
+
+  <!-- Inputs -->
+  <div class="input-row">
+    <label>a =</label>
+    <input type="text" id="inp-a" placeholder="number or ANS" />
+  </div>
+  <div class="input-row" id="row-b">
+    <label>b =</label>
+    <input type="text" id="inp-b" placeholder="number or ANS" />
+  </div>
+
+  <div class="op-groups">
+
+    <!-- Basic -->
+    <div>
+      <div class="op-group-label">Basic</div>
+      <div class="btn-grid">
+        <button onclick="op('add')">+</button>
+        <button onclick="op('subtract')">−</button>
+        <button onclick="op('multiply')">×</button>
+        <button onclick="op('divide')">÷</button>
+        <button onclick="op('modulo')">mod</button>
+        <button onclick="op('floor_divide')">//</button>
+      </div>
+    </div>
+
+    <!-- Power & Roots -->
+    <div>
+      <div class="op-group-label">Power &amp; Roots</div>
+      <div class="btn-grid">
+        <button onclick="op('power')">aᵇ</button>
+        <button onclick="op('sqrt', false)">√a</button>
+        <button onclick="op('cbrt', false)">∛a</button>
+        <button onclick="op('nth_root')">ⁿ√a</button>
+      </div>
+    </div>
+
+    <!-- Logarithms -->
+    <div>
+      <div class="op-group-label">Logarithms</div>
+      <div class="btn-grid">
+        <button onclick="op('log10', false)">log₁₀</button>
+        <button onclick="op('ln', false)">ln</button>
+        <button onclick="op('exp', false)">eˣ</button>
+      </div>
+    </div>
+
+    <!-- Trigonometry -->
+    <div>
+      <div class="op-group-label">Trigonometry (degrees)</div>
+      <div class="btn-grid col6">
+        <button onclick="op('sin', false)">sin</button>
+        <button onclick="op('cos', false)">cos</button>
+        <button onclick="op('tan', false)">tan</button>
+        <button onclick="op('asin', false)">asin</button>
+        <button onclick="op('acos', false)">acos</button>
+        <button onclick="op('atan', false)">atan</button>
+      </div>
+    </div>
+
+    <!-- Combinatorics -->
+    <div>
+      <div class="op-group-label">Combinatorics</div>
+      <div class="btn-grid">
+        <button onclick="op('factorial', false)">n!</button>
+        <button onclick="op('permutation')">nPr</button>
+        <button onclick="op('combination')">nCr</button>
+      </div>
+    </div>
+
+    <!-- Number Theory -->
+    <div>
+      <div class="op-group-label">Number Theory</div>
+      <div class="btn-grid">
+        <button onclick="op('gcd')">GCD</button>
+        <button onclick="op('lcm')">LCM</button>
+        <button onclick="op('absolute', false)">|a|</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════ SIDE PANEL ═══════════ -->
+<div class="side-panel">
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:.6rem;">
+      <h2>History</h2>
+      <button class="danger" style="padding:.25rem .6rem; font-size:.72rem;" onclick="clearHistory()">Clear</button>
+    </div>
+    <div class="history-list" id="history-list">
+      {% if history %}
+        {% for item in history %}
+          <div class="hist-item" onclick="useHistory('{{ item.result }}')">
+            <div class="h-expr">{{ item.expr }}</div>
+            <div class="h-result">= {{ item.result }}</div>
+          </div>
+        {% endfor %}
+      {% else %}
+        <div class="hist-empty" id="hist-empty">No calculations yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+  const CSRF = "{{ csrf_token }}";
+
+  function showResult(result, expr) {
+    document.getElementById("result").textContent = result;
+    document.getElementById("expr").textContent = expr + " =";
+    document.getElementById("err").textContent = "";
+  }
+
+  function showError(msg) {
+    document.getElementById("result").textContent = "Error";
+    document.getElementById("err").textContent = msg;
+    document.getElementById("expr").textContent = "";
+  }
+
+  function op(operation, needsB = true) {
+    const a = document.getElementById("inp-a").value.trim();
+    const b = document.getElementById("inp-b").value.trim();
+
+    if (!a) { showError("Enter a value for a"); return; }
+    if (needsB && !b) { showError("Enter a value for b"); return; }
+
+    const body = new URLSearchParams({ operation, a, b: needsB ? b : "" });
+
+    fetch("/calculate/", {
+      method: "POST",
+      headers: { "X-CSRFToken": CSRF, "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok) {
+        showResult(data.result, data.expr);
+        addHistoryItem(data.expr, data.result);
+      } else {
+        showError(data.error);
+      }
+    });
+  }
+
+  function addHistoryItem(expr, result) {
+    const list = document.getElementById("history-list");
+    const empty = document.getElementById("hist-empty");
+    if (empty) empty.remove();
+
+    const div = document.createElement("div");
+    div.className = "hist-item";
+    div.onclick = () => useHistory(result);
+    div.innerHTML = `<div class="h-expr">${expr}</div><div class="h-result">= ${result}</div>`;
+    list.prepend(div);
+  }
+
+  function useHistory(value) {
+    document.getElementById("inp-a").value = value;
+  }
+
+  function memAction(action) {
+    const currentResult = document.getElementById("result").textContent;
+    let value = 0;
+    if (action === "recall") {
+      document.getElementById("inp-a").value = document.getElementById("mem-display").textContent;
+      return;
+    }
+    if (action === "store" || action === "add") {
+      value = parseFloat(currentResult) || 0;
+    }
+
+    const body = new URLSearchParams({ action, value });
+    fetch("/memory/", {
+      method: "POST",
+      headers: { "X-CSRFToken": CSRF, "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    })
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok) document.getElementById("mem-display").textContent = data.memory;
+    });
+  }
+
+  function clearHistory() {
+    fetch("/history/clear/", {
+      method: "POST",
+      headers: { "X-CSRFToken": CSRF },
+    })
+    .then(r => r.json())
+    .then(() => {
+      document.getElementById("history-list").innerHTML =
+        '<div class="hist-empty" id="hist-empty">No calculations yet.</div>';
+    });
+  }
+</script>
+</body>
+</html>
